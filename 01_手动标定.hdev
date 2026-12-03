@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hdevelop file_version="1.2" halcon_version="20.11.1.0">
+<procedure name="main">
+<interface/>
+<body>
+<c>*程序名称：五点法手眼标定-手动标定</c>
+<c>*时间：20220414</c>
+<c>*程序说明：</c>
+<c>*1）五点正方体中心；正方体上顶面1、3角；正方体下顶面2、角</c>
+<c>*2）tcp为法兰端坐标</c>
+<c></c>
+<c>*程序输入：</c>
+<l>nihe_path:='nihe.ply'</l>
+<c></c>
+<l>model_path:='model.ply'</l>
+<l>path:=''</l>
+<l>scene_path:=[path+'1.ply',path+'2.ply',path+'3.ply',path+'4.ply',path+'5.ply',path+'6.ply',path+'7.ply',path+'8.ply',path+'9.ply']</l>
+<l>open_file('标定文件-halcon.txt','append',FileHandel)</l>
+<c></c>
+<c>*输入kuka或ur数据</c>
+<l>kuka0:=[1230.417358,672.062683,350.660309,162.41803,-2.839912,172.490738]</l>
+<l>kuka1:=[1330.417358,572.062683,450.660309,162.41803,-2.839912,172.490738]</l>
+<l>kuka2:=[1130.417358,572.062683,450.660309,162.41803,-2.839912,172.490738]</l>
+<l>kuka3:=[1130.417358,772.062683,450.660309,162.41803,-2.839912,172.490738]</l>
+<l>kuka4:=[1330.417358,772.062683,450.660309,162.41803,-2.839912,172.490738]</l>
+<l>kuka5:=[1330.417358,772.062683,250.660294,162.41803,-2.839912,172.490738]</l>
+<l>kuka6:=[1330.417358,572.062683,250.660294,162.41803,-2.839912,172.490738]</l>
+<l>kuka7:=[1130.417358,572.062683,250.660294,162.41803,-2.839912,172.490738]</l>
+<l>kuka8:=[1130.417358,772.062683,250.660294,162.41803,-2.839912,172.490738]   </l>
+<c>******************************************************************</c>
+<c>*1）拟合：</c>
+<c>********************拟合圆心位置，改进-2021-07-19********************</c>
+<c>*拟合标准：</c>
+<c>*kuka：(x,y,z,0, 0, 0, 半径) 半径实际长度:73mm 直径146mm</c>
+<c>* ur ：(x,y,z,0, 0, 0, 半径) 半径实际长度:47.5mm 直径95mm</c>
+<c>****************************</c>
+<c>*1、拟合模型</c>
+<c>****************************</c>
+<l>dev_open_window (0, 0, 512, 512, 'black', WindowHandle)</l>
+<l>read_object_model_3d (nihe_path, 'm', [], [], ObjectModel3D1, Status1)</l>
+<c>*拟合圆心</c>
+<l>fit_primitives_object_model_3d (ObjectModel3D1, ['primitive_type','fitting_algorithm'], ['cylinder','least_squares_huber'], ObjectModel3DOut)</l>
+<l>visualize_object_model_3d (WindowHandle, [ObjectModel3D1,ObjectModel3DOut], [], [], ['alpha_0','color_0'], [0.2,'yellow'], [], [], [], PoseOut)</l>
+<l>get_object_model_3d_params (ObjectModel3DOut, 'primitive_parameter', GenParamValue)</l>
+<c></c>
+<c>****************************</c>
+<c>*2、得到标定盘中心位置坐标</c>
+<c>****************************</c>
+<l>coordinate_dian:=[GenParamValue[0],GenParamValue[1],GenParamValue[2]]</l>
+<c>******************************************************************</c>
+<l>stop ()</l>
+<c>******************************************************************</c>
+<c>*2)数据准备</c>
+<c> ****************************</c>
+<c>*存储o、x、y点坐标</c>
+<l>xx:=[]</l>
+<l>yy:=[]</l>
+<l>zz:=[]</l>
+<c></c>
+<l>CameraParam1 := [0.016,0,3.45e-006,3.45e-006,2048,1080,4096,2160]</l>
+<l>create_pose (-0.15,-0.09, 0.24, 356.0, 13, 92.0, 'Rp+T', 'gba', 'point', VisPose)</l>
+<l>VisPose :=[-0.200094, -0.0505035, 0.700456, 341.449, 353.587, 3.19422, 0]</l>
+<c>    </c>
+<l>dev_update_off ()</l>
+<l>dev_close_window ()</l>
+<l>dev_open_window_fit_size (0, 0, CameraParam1[6] * 0.2, CameraParam1[7] * 0.2, -1, -1, WindowHandle)</l>
+<c> </c>
+<c>*模型数据</c>
+<l>read_object_model_3d (model_path, 'm', [], [], ObjectModel3D1, Status1)</l>
+<l>smooth_object_model_3d (ObjectModel3D1, 'mls', ['mls_kNN'], [70], ObjectModel3D1) </l>
+<l>surface_normals_object_model_3d (ObjectModel3D1, 'mls', ['mls_force_inwards'], ['true'], NormalModel3D)</l>
+<l>get_object_model_3d_params (NormalModel3D, 'diameter_axis_aligned_bounding_box', Model_Diameter)</l>
+<l>ReSamplingDistance_Model:=0.01</l>
+<l>create_surface_model (NormalModel3D, ReSamplingDistance_Model, 'model_invert_normals', 'false', SFM)</l>
+<c>    </c>
+<c>*场景数据</c>
+<l>for Index := 0 to 8 by 1</l>
+<l>        read_object_model_3d (scene_path[Index], 'm', [], [], ObjectModel3D, Status)</l>
+<l>        PointCloud_Filter (ObjectModel3D, 0.001, 5, 30, 50, 0, 0.005, outPut_model)</l>
+<l>        visualize_object_model_3d (WindowHandle, outPut_model, CameraParam1, [], ['color_0','point_size','disp_pose_0'], ['yellow',1,'true'], [], '',  [], VisPoseOut)</l>
+<c></c>
+<l>        dev_set_line_width (2)</l>
+<l>        dev_set_color ('red')</l>
+<l>        set_system('clip_region', 'false')</l>
+<c>        </c>
+<l>        draw_region (Region, WindowHandle)</l>
+<l>        zoom_region (Region, Region, 5, 5)</l>
+<c>        * Apply the region drawn before to the 3d object model</c>
+<l>        reduce_object_model_3d_by_view (Region, outPut_model, CameraParam1, VisPoseOut, ObjectModel3DReduced1)</l>
+<l>        visualize_object_model_3d (WindowHandle, ObjectModel3DReduced1, CameraParam1, VisPose, ['color_0','point_size','disp_pose_0'], ['yellow',1,'true'], [], '',  [], VisPoseOut)</l>
+<c>        </c>
+<l>        get_object_model_3d_params (ObjectModel3DReduced1, 'diameter_axis_aligned_bounding_box', SceneData_Diameter)</l>
+<l>        smooth_object_model_3d (ObjectModel3DReduced1, 'mls', ['mls_kNN'], [70], SmoothObjectScene3D)    </l>
+<l>        surface_normals_object_model_3d (ObjectModel3DReduced1, 'mls', ['mls_force_inwards'], ['true'], NObjectModel3DSceneReduced)</l>
+<c>       </c>
+<c>        ****************************</c>
+<c>        *4、数据匹配</c>
+<c>        **************************** </c>
+<l>        get_surface_model_param (SFM, 'diameter', GenParamValue_md)</l>
+<l>        ReSamplingDistance_Scene := 0.01</l>
+<l>        dt := 4/GenParamValue_md</l>
+<c>        </c>
+<l>        find_surface_model (SFM, NObjectModel3DSceneReduced, ReSamplingDistance_Scene, 1, 0.3, 'true', ['num_matches','scene_normal_computation', \
+                  'max_overlap_dist_abs', 'sparse_pose_refinement', 'pose_ref_use_scene_normals', 'dense_pose_refinement', 'pose_ref_num_steps', 'pose_ref_sub_sampling', 'pose_ref_scoring_dist_rel', 'score_type', 'pose_ref_use_scene_normals'],\
+                  [1,'mls', 0.3, 'true', 'true', 'true', 10, 25, dt, 'model_point_fraction', 'true'], PoseMLS, ScoreMLS, SurfaceMatchingResultIDMLS)</l>
+<c>                </c>
+<l>        pose_to_hom_mat3d (PoseMLS, HomMat3D)</l>
+<l>        affine_trans_object_model_3d (ObjectModel3D1, HomMat3D, ObjectModel3DAffineTrans)</l>
+<l>        visualize_object_model_3d (WindowHandle, [ObjectModel3DAffineTrans,outPut_model], [], [], ['color_0','point_size','disp_pose_0'], ['yellow',1,'true'], [], [],[], VisPoseOut)</l>
+<c>        </c>
+<c>        **KUKA</c>
+<l>        affine_trans_point_3d(HomMat3D, coordinate_dian[0], coordinate_dian[1], coordinate_dian[2], Qx, Qy, Qz)</l>
+<l>        xx:=[xx,Qx]</l>
+<l>        yy:=[yy,Qy]</l>
+<l>        zz:=[zz,Qz]</l>
+<c>        </c>
+<c>        *存储区域：数据区域获取：ObjectModel3DReduced1</c>
+<c>        **************************** </c>
+<c>        *'bounding_box1':min_x, min_y, min_z, max_x, max_y, max_z</c>
+<l>        get_object_model_3d_params (outPut_model, 'bounding_box1', BoundingBox)</l>
+<l>        fanwei:=0.01</l>
+<c>        </c>
+<l>        BoundingBox[0]:=BoundingBox[0]-fanwei</l>
+<l>        BoundingBox[1]:=BoundingBox[1]-fanwei</l>
+<l>        BoundingBox[2]:=BoundingBox[2]-fanwei</l>
+<l>        BoundingBox[3]:=BoundingBox[3]+fanwei</l>
+<l>        BoundingBox[4]:=BoundingBox[4]+fanwei</l>
+<l>        BoundingBox[5]:=BoundingBox[5]+fanwei</l>
+<c>        </c>
+<l>        fwrite_string (FileHandel, Index+'region:=['+BoundingBox[0]+','+BoundingBox[3]+','+BoundingBox[1]+','+BoundingBox[4]+','+BoundingBox[2]+','+BoundingBox[5]+']')</l>
+<l>        fnew_line (FileHandel)   </l>
+<l>endfor        </l>
+<c></c>
+<c></c>
+<c>*********************************************************************** </c>
+<l>convert_kuka (kuka0, kuka_0)</l>
+<l>convert_kuka (kuka1, kuka_1)</l>
+<l>convert_kuka (kuka2, kuka_2)</l>
+<l>convert_kuka (kuka3, kuka_3)</l>
+<l>convert_kuka (kuka4, kuka_4)</l>
+<l>convert_kuka (kuka5, kuka_5)</l>
+<l>convert_kuka (kuka6, kuka_6)</l>
+<l>convert_kuka (kuka7, kuka_7)</l>
+<l>convert_kuka (kuka8, kuka_8)</l>
+<c></c>
+<c>    </c>
+<l>nx:=[kuka_0[0],kuka_1[0],kuka_2[0],kuka_3[0],kuka_4[0],kuka_5[0],kuka_6[0],kuka_7[0],kuka_8[0]]</l>
+<l>ny:=[kuka_0[1],kuka_1[1],kuka_2[1],kuka_3[1],kuka_4[1],kuka_5[1],kuka_6[1],kuka_7[1],kuka_8[1]]</l>
+<l>nz:=[kuka_0[2],kuka_1[2],kuka_2[2],kuka_3[2],kuka_4[2],kuka_5[2],kuka_6[2],kuka_7[2],kuka_8[2]]</l>
+<c>    </c>
+<l>vector_to_hom_mat3d ('rigid', xx, yy, zz, nx, ny, nz, HomMat3Dout)</l>
+<l>hom_mat3d_to_pose (HomMat3Dout, Pose)</l>
+<c>    </c>
+<c>    </c>
+<l>fwrite_string (FileHandel, 'pose:=['+Pose[0]+','+Pose[1]+','+Pose[2]+','+Pose[3]+','+Pose[4]+','\
+           +Pose[5]+','+Pose[6]+']')</l>
+<l>fnew_line (FileHandel)</l>
+<l>close_file (FileHandel)</l>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+</body>
+<docu id="main">
+<parameters/>
+</docu>
+</procedure>
+<procedure name="PointCloud_Filter">
+<interface>
+<ic>
+<par name="model_3d_point" base_type="ctrl" dimension="0"/>
+<par name="filter_distance" base_type="ctrl" dimension="0"/>
+<par name="min_num_point" base_type="ctrl" dimension="0"/>
+<par name="max_num_point" base_type="ctrl" dimension="0"/>
+<par name="filter_point_num" base_type="ctrl" dimension="0"/>
+<par name="min_distance" base_type="ctrl" dimension="0"/>
+<par name="max_distance" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="outPut_model" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<c></c>
+<l>* dev_open_window (0, 0, 500, 500, 'black', WindowHandle)</l>
+<l>select_points_object_model_3d (model_3d_point, 'num_neighbors_fast 0.02', 50, 1e+10, ObjectModel3DThresholded2)</l>
+<c></c>
+<c></c>
+<l>connection_object_model_3d (ObjectModel3DThresholded2, 'distance_3d', 0.01, ObjectModel3DConnected)</l>
+<l>* visualize_object_model_3d (WindowHandle, ObjectModel3DConnected, [], [], ['point_size','disp_pose'], [1,'true'], [], [], [], PoseOut)</l>
+<c></c>
+<l>* get_object_model_3d_params (ObjectModel3DConnected, 'diameter', GenParamValue)</l>
+<l>* get_object_model_3d_params (ObjectModel3DConnected, 'num_points', GenParamValue1)</l>
+<c></c>
+<c>* **找到点数最多的点云，在一定范围内的点云认为都属于最大的点云</c>
+<l>* tuple_max (GenParamValue1, Max)</l>
+<c></c>
+<l>* for Index := 0 to |GenParamValue1| - 1 by 1</l>
+<l>*     if (GenParamValue1[Index] == Max)</l>
+<l>*         maxIndex := Index</l>
+<l>*         break</l>
+<l>*     endif</l>
+<l>* endfor</l>
+<l>* get_object_model_3d_params (ObjectModel3DConnected[maxIndex], 'center', GenParamValue2)</l>
+<c></c>
+<l>select_object_model_3d (ObjectModel3DConnected, ['diameter','num_points'], 'and', [0.001,2000], [2,1000000000000], ObjectModel3DSelected)</l>
+<l>* select_object_model_3d (ObjectModel3DConnected, ['diameter','num_points','mean_points_x'], 'and', [0.001,100,GenParamValue2-0.2], [1,1000000000,GenParamValue2+0.2], ObjectModel3DSelected)</l>
+<l>* select_object_model_3d (ObjectModel3DConnected, ['diameter','num_points'], 'and', [0.001,2000], [1,10000], ObjectModel3DSelected)</l>
+<l>union_object_model_3d (ObjectModel3DSelected, 'points_surface', UnionObjectModel3D)</l>
+<c></c>
+<l>* visualize_object_model_3d (WindowHandle, ObjectModel3DSelected, [], [], ['point_size','disp_pose'], [1,'true'], [], [], [], PoseOut)</l>
+<c></c>
+<c></c>
+<l>* select_points_object_model_3d (model_3d_point, 'num_neighbors '+filter_distance, min_num_point, max_num_point, outPut_model)</l>
+<c></c>
+<l>* get_object_model_3d_params (model_3d_point, 'num_neighbors '+0.005, GenParamValue)</l>
+<l>* get_object_model_3d_params (outPut_model, 'neighbor_distance '+50, GenParamValue)</l>
+<c></c>
+<l>* select_points_object_model_3d (outPut_model, 'neighbor_distance '+filter_point_num, min_distance, max_distance, outPut_model)</l>
+<c></c>
+<l>outPut_model := UnionObjectModel3D</l>
+<c></c>
+<l>return ()</l>
+</body>
+<docu id="PointCloud_Filter">
+<parameters>
+<parameter id="filter_distance"/>
+<parameter id="filter_point_num"/>
+<parameter id="max_distance"/>
+<parameter id="max_num_point"/>
+<parameter id="min_distance"/>
+<parameter id="min_num_point"/>
+<parameter id="model_3d_point"/>
+<parameter id="outPut_model"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="convert_kuka">
+<interface>
+<ic>
+<par name="kuka" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="kuka_new" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>kukaOut := kuka</l>
+<l>kukaOut[0] := kukaOut[0]/1000.0</l>
+<l>kukaOut[1] := kukaOut[1]/1000.0</l>
+<l>kukaOut[2] := kukaOut[2]/1000.0</l>
+<c></c>
+<l>kukanew1 := [kukaOut[0],kukaOut[1],kukaOut[2],kukaOut[5],kukaOut[4],kukaOut[3],2]</l>
+<c></c>
+<l>convert_pose_type (kukanew1, 'Rp+T', 'gba', 'point', kuka_new)</l>
+<l>return ()</l>
+</body>
+<docu id="convert_kuka">
+<parameters>
+<parameter id="kuka"/>
+<parameter id="kuka_new"/>
+</parameters>
+</docu>
+</procedure>
+</hdevelop>
