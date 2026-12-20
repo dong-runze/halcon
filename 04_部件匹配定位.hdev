@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hdevelop file_version="1.2" halcon_version="20.11.1.0">
+<procedure name="main">
+<interface/>
+<body>
+<c>*组装流程中工件定位</c>
+<c>*时间：20220404</c>
+<c>*程序描述：</c>
+<c>*圆柱状部件定位需要进行拟合操作，并屏蔽掉柱状部件轴向旋转，包括定子和转子</c>
+<c>*其他正常匹配定位即可</c>
+<c></c>
+<c>*输入参数：</c>
+<l>scene_path:='C:/Users/dell/Desktop/综合-20220407/object/object.ply'</l>
+<c>*切的模型应在相机坐标系下</c>
+<l>model_path:='C:/Users/dell/Desktop/综合-20220407/object/model转子.ply'</l>
+<l>nihe_model_path:=[]</l>
+<l>RHcam:=[1.75809, 0.571368, 1.69192, 224.491, 359.795, 180.227, 0]</l>
+<c>*模型标志表示模型类型及名称，1是定子+转子（柱体），2是端盖，3是标准</c>
+<l>model_flag:=1</l>
+<c></c>
+<l>bujian_model_match (model_path, nihe_model_path, scene_path, model_flag, RHcam, PoseOut, ScoreMLS)</l>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+</body>
+<docu id="main">
+<parameters/>
+</docu>
+</procedure>
+<procedure name="get_object_models_center">
+<interface>
+<ic>
+<par name="ObjectModel3DID" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="Center" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<c>* Compute the mean of all model centers (weighted by the diameter of the object models)</c>
+<l>if (|ObjectModel3DID| &gt; 0)</l>
+<l>    get_object_model_3d_params (ObjectModel3DID, 'diameter_axis_aligned_bounding_box', Diameter)</l>
+<c>    * Normalize Diameter to use it as weights for a weighted mean of the individual centers</c>
+<l>    MD := mean(Diameter)</l>
+<l>    if (MD &gt; 1e-10)</l>
+<l>        Weight := Diameter / MD</l>
+<l>    else</l>
+<l>        Weight := Diameter</l>
+<l>    endif</l>
+<l>    SumW := sum(Weight)</l>
+<l>    if (SumW &lt; 1e-10)</l>
+<l>        Weight := gen_tuple_const(|Weight|,1.0)</l>
+<l>        SumW := sum(Weight)</l>
+<l>    endif</l>
+<l>    Center := [0,0,0]</l>
+<l>    for Index := 0 to |ObjectModel3DID| - 1 by 1</l>
+<l>        ObjectModel3DIDSelected := ObjectModel3DID[Index]</l>
+<l>        get_object_model_3d_params (ObjectModel3DIDSelected, 'center', C)</l>
+<l>        Center[0] := Center[0] + C[0] * Weight[Index]</l>
+<l>        Center[1] := Center[1] + C[1] * Weight[Index]</l>
+<l>        Center[2] := Center[2] + C[2] * Weight[Index]</l>
+<l>    endfor</l>
+<l>    InvSum := 1.0 / SumW</l>
+<l>    Center[0] := Center[0] * InvSum</l>
+<l>    Center[1] := Center[1] * InvSum</l>
+<l>    Center[2] := Center[2] * InvSum</l>
+<l>else</l>
+<l>    Center := []</l>
+<l>endif</l>
+<l>return ()</l>
+</body>
+<docu id="get_object_models_center">
+<parameters>
+<parameter id="Center"/>
+<parameter id="ObjectModel3DID"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="bujian_model_match">
+<interface>
+<ic>
+<par name="model_path" base_type="ctrl" dimension="0"/>
+<par name="nihe_model_path" base_type="ctrl" dimension="0"/>
+<par name="scene_path" base_type="ctrl" dimension="0"/>
+<par name="model_flag" base_type="ctrl" dimension="0"/>
+<par name="RHcam" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="PoseOut" base_type="ctrl" dimension="0"/>
+<par name="ScoreMLS" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<c></c>
+<c>****************************</c>
+<c>*1、模型数据准备</c>
+<c>****************************  </c>
+<l>read_object_model_3d (model_path, 'm', [], [], ObjectModel3D, Status)</l>
+<l>rigid_trans_object_model_3d (ObjectModel3D, RHcam, ObjectModel3D)</l>
+<c></c>
+<c>*计算机器人坐标系下的region</c>
+<l>cal_region (ObjectModel3D, region)</l>
+<c></c>
+<c></c>
+<c>*变化模型的中心位置</c>
+<l>get_object_models_center (ObjectModel3D, Center)</l>
+<l>pose:=[-Center[0],-Center[1],-Center[2],0,0,0,0]</l>
+<l>rigid_trans_object_model_3d (ObjectModel3D, pose, ObjectModel3D)</l>
+<c> </c>
+<l>smooth_object_model_3d (ObjectModel3D, 'mls', ['mls_kNN'], [70], ObjectModel3D) </l>
+<l>surface_normals_object_model_3d (ObjectModel3D, 'mls', ['mls_force_inwards'], ['true'], NormalModel3D)    </l>
+<l>get_object_model_3d_params (NormalModel3D, 'diameter_axis_aligned_bounding_box', Model_Diameter)</l>
+<l>ReSamplingDistance_Model:=0.01</l>
+<l>create_surface_model (NormalModel3D, ReSamplingDistance_Model, 'model_invert_normals', 'false', SFM)</l>
+<c></c>
+<l>set_surface_model_param (SFM, 'pose_restriction_reference_pose', [0, 0, 0, 0, 0, 0, 0])</l>
+<c></c>
+<c>*限制模型匹配角度，只有端盖匹配时角度稍大，为90度，其余模型旋转角度均小于10度。</c>
+<l>if(model_flag==2)</l>
+<l>    set_surface_model_param (SFM, 'pose_restriction_max_angle_diff', rad(90))</l>
+<l>else</l>
+<l>    set_surface_model_param (SFM, 'pose_restriction_max_angle_diff', rad(20))</l>
+<l>endif</l>
+<c></c>
+<c>****************************</c>
+<c>*2、场景数据准备</c>
+<c>****************************</c>
+<l>read_object_model_3d (scene_path, 'm', [], [], ObjectModel3D1, Status)</l>
+<c>*转换坐标系</c>
+<l>rigid_trans_object_model_3d (ObjectModel3D1, RHcam, ObjectModel3D1)</l>
+<c></c>
+<c>*划分区域</c>
+<l>select_points_object_model_3d (ObjectModel3D1, 'point_coord_x', region[0], region[1], ObjectModel3DThresholded)</l>
+<l>select_points_object_model_3d (ObjectModel3DThresholded, 'point_coord_y', region[2], region[3], ObjectModel3DThresholded1)</l>
+<l>select_points_object_model_3d (ObjectModel3DThresholded1, 'point_coord_z', region[4], region[5], ObjectModel3DThresholded2)</l>
+<c></c>
+<c>*过滤</c>
+<l>connection_object_model_3d (ObjectModel3DThresholded2, 'distance_3d', 0.008, ObjectModel3DConnected)</l>
+<l>select_object_model_3d (ObjectModel3DConnected, 'num_points', 'and', 1000, 1e+10, ObjectModel3DSelected)</l>
+<l>union_object_model_3d (ObjectModel3DSelected, 'points_surface', ObjectModel3DScene)</l>
+<c>    </c>
+<c>*准备匹配场景</c>
+<l>get_object_model_3d_params (ObjectModel3DScene, 'diameter_axis_aligned_bounding_box', SceneData_Diameter)</l>
+<l>smooth_object_model_3d (ObjectModel3DScene, 'mls', ['mls_kNN'], [70], SmoothObjectScene3D)    </l>
+<l>surface_normals_object_model_3d (SmoothObjectScene3D, 'mls', ['mls_force_inwards'], ['true'], NObjectModel3DSceneReduced)</l>
+<c></c>
+<l>* write_object_model_3d (NObjectModel3DSceneReduced, 'ply', 'C:/Users/xjl/Desktop/2.ply', [], [])</l>
+<c>****************************</c>
+<c>*3、数据匹配</c>
+<c>****************************   </c>
+<l>get_surface_model_param (SFM, 'diameter', GenParamValue_md)</l>
+<l>ReSamplingDistance_Scene := 0.05</l>
+<l>dt := 4/GenParamValue_md</l>
+<l>find_surface_model (SFM, NObjectModel3DSceneReduced, ReSamplingDistance_Scene, 1 ,0.85, 'true', ['num_matches','scene_normal_computation', \
+          'max_overlap_dist_abs', 'sparse_pose_refinement', 'pose_ref_use_scene_normals', 'dense_pose_refinement', 'pose_ref_num_steps', 'pose_ref_sub_sampling', 'pose_ref_scoring_dist_rel', 'score_type', 'pose_ref_use_scene_normals'],\
+          [1,'mls', 0.3, 'true', 'true', 'true', 5, 10, dt, 'model_point_fraction', 'true'], PoseMLS, ScoreMLS, SurfaceMatchingResultIDMLS)</l>
+<c></c>
+<c></c>
+<c>*首先根据nihe_model_path区分定子和转子,定子需要传入拟合模型</c>
+<l>if(model_flag==1 and nihe_model_path!=[])</l>
+<l>    read_object_model_3d (nihe_model_path, 'm', [], [], ObjectModel3D2, Status1)</l>
+<l>    rigid_trans_object_model_3d (ObjectModel3D2, RHcam, ObjectModel3DRigidTrans)</l>
+<l>    rigid_trans_object_model_3d (ObjectModel3DRigidTrans, pose, ObjectModel3DRigidTrans1)</l>
+<c>    </c>
+<l>    rigid_trans_object_model_3d (ObjectModel3DRigidTrans1, PoseMLS, ObjectModel3DRigidTrans2)</l>
+<l>    fit_primitives_object_model_3d (ObjectModel3DRigidTrans2, ['primitive_type','fitting_algorithm'], ['cylinder','least_squares_huber'], ObjectModel3DOut)</l>
+<l>    get_object_model_3d_params (ObjectModel3DOut, 'primitive_parameter', GenParamValue)</l>
+<c>    </c>
+<l>    PoseOut:=[GenParamValue[0:2],PoseMLS[3],0,PoseMLS[5],0]</l>
+<c></c>
+<c>*表示转子模型</c>
+<l>elseif(model_flag==1 and nihe_model_path==[])</l>
+<l>    get_object_model_3d_params (ObjectModel3D, 'point_coord_x', x)</l>
+<l>    get_object_model_3d_params (ObjectModel3D, 'point_coord_y', y)</l>
+<l>    tuple_min (x, Minx)</l>
+<l>    tuple_max (x, Maxx)</l>
+<l>    tuple_min (y, Miny)</l>
+<l>    tuple_max (y, Maxy)</l>
+<c>    </c>
+<l>    temp1:=Maxx-Minx</l>
+<l>    temp2:=Maxy-Miny</l>
+<c>    </c>
+<l>    rigid_trans_object_model_3d (ObjectModel3D, PoseMLS, ObjectModel3DRigidTrans3)</l>
+<l>    fit_primitives_object_model_3d (ObjectModel3DRigidTrans3, ['primitive_type','fitting_algorithm'], ['cylinder','least_squares_huber'], ObjectModel3DOut)</l>
+<l>    get_object_model_3d_params (ObjectModel3DOut, 'primitive_parameter', GenParamValue)</l>
+<c>    </c>
+<c>    *表示拿起位置的转子，长轴为x轴</c>
+<l>    if(temp1&gt;temp2)</l>
+<l>        PoseOut:=[GenParamValue[0:2],0,PoseMLS[4],PoseMLS[5],0]</l>
+<l>    else</l>
+<l>        PoseOut:=[GenParamValue[0:2],PoseMLS[3],0,PoseMLS[5],0]</l>
+<l>    endif</l>
+<l>else</l>
+<l>    PoseOut:=PoseMLS</l>
+<l>endif</l>
+<c></c>
+<l>return ()</l>
+</body>
+<docu id="bujian_model_match">
+<parameters>
+<parameter id="PoseOut"/>
+<parameter id="RHcam"/>
+<parameter id="ScoreMLS"/>
+<parameter id="model_flag"/>
+<parameter id="model_path"/>
+<parameter id="nihe_model_path"/>
+<parameter id="scene_path"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="cal_region">
+<interface>
+<ic>
+<par name="ObjectModel3D" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="region" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>get_object_model_3d_params (ObjectModel3D, 'point_coord_x', x1)</l>
+<l>get_object_model_3d_params (ObjectModel3D, 'point_coord_y', y1)</l>
+<l>get_object_model_3d_params (ObjectModel3D, 'point_coord_z', z1)</l>
+<l>tuple_min (x1, Minx1)</l>
+<l>tuple_max (x1, Maxx1)</l>
+<l>tuple_min (y1, Miny1)</l>
+<l>tuple_max (y1, Maxy1)</l>
+<l>tuple_min (z1, Minz1)</l>
+<l>tuple_max (z1, Maxz1)</l>
+<c></c>
+<l>huodongfanwei:=0.08</l>
+<l>region:=[Minx1-huodongfanwei,Maxx1+huodongfanwei,Miny1-huodongfanwei,Maxy1+huodongfanwei,Minz1-huodongfanwei,Maxz1+huodongfanwei]</l>
+<l>return ()</l>
+</body>
+<docu id="cal_region">
+<parameters>
+<parameter id="ObjectModel3D"/>
+<parameter id="region"/>
+</parameters>
+</docu>
+</procedure>
+</hdevelop>

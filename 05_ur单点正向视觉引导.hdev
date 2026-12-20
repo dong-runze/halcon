@@ -1,0 +1,379 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hdevelop file_version="1.2" halcon_version="21.11.0.0">
+<procedure name="main">
+<interface/>
+<body>
+<c>*程序名称：视觉引导机械手运动（手随眼动）</c>
+<c>*时间：20220405</c>
+<c>*程序描述：绑定c0和p0，通过c1计算新的p1</c>
+<c></c>
+<c>*输入参数：</c>
+<c>*1）视觉的c0点和c1点（通过匹配定位获得）</c>
+<c>*2）机械手示教位置：p0</c>
+<c>*输出参数：</c>
+<c>*1）机械手运行位置：p1</c>
+<c></c>
+<c>*适应场景：拿转子、冲击锤锤转子、拿螺栓、拧螺栓</c>
+<c></c>
+<c>*库卡和ur转换到gba格式</c>
+<l>c0:=[0.525746, 0.156872, 0.364917, 359.977, 359.979, 359.983, 0]</l>
+<l>c1:=[0.526943, 0.145798, 0.364885, 359.948, 359.97, 359.983, 0]</l>
+<c></c>
+<l>p0_ur:= [0.177767898547, -0.410368449985, 0.586111785987, 0.006757993482, 0.003934154328, 2.388705885912]</l>
+<c></c>
+<l>c0c1p0_p1_ur (p0_ur, c0, c1, p1_ur)</l>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+</body>
+<docu id="main">
+<parameters/>
+</docu>
+</procedure>
+<procedure name="gba_to_kuka">
+<interface>
+<ic>
+<par name="p1_kuka_gba" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_kuka" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>convert_pose_type (p1_kuka_gba, 'Rp+T', 'abg', 'point', p1_kuka_abg)</l>
+<c></c>
+<l>p1_kuka := []</l>
+<l>p1_kuka[0] := p1_kuka_abg[0] * 1000</l>
+<l>p1_kuka[1] := p1_kuka_abg[1] * 1000</l>
+<l>p1_kuka[2] := p1_kuka_abg[2] * 1000</l>
+<c></c>
+<l>if (abs(p1_kuka_abg[5]&gt;180))</l>
+<l>    p1_kuka[3] := - ( p1_kuka_abg[5] / abs(p1_kuka_abg[5])) * abs(abs(p1_kuka_abg[5])-360)</l>
+<l>else</l>
+<l>    p1_kuka[3] := p1_kuka_abg[5]</l>
+<l>endif</l>
+<c></c>
+<l>if (abs(p1_kuka_abg[4]&gt;180))</l>
+<l>    p1_kuka[4] := - ( p1_kuka_abg[4] / abs(p1_kuka_abg[4])) * abs(abs(p1_kuka_abg[4])-360)</l>
+<l>else</l>
+<l>    p1_kuka[4] := p1_kuka_abg[4]</l>
+<l>endif</l>
+<c></c>
+<l>if (abs(p1_kuka_abg[3]&gt;180))</l>
+<l>    p1_kuka[5] := - ( p1_kuka_abg[3] / abs(p1_kuka_abg[3])) * abs(abs(p1_kuka_abg[3])-360)</l>
+<l>else</l>
+<l>    p1_kuka[5] := p1_kuka_abg[3]</l>
+<l>endif</l>
+<l>return ()</l>
+</body>
+<docu id="gba_to_kuka">
+<parameters>
+<parameter id="p1_kuka"/>
+<parameter id="p1_kuka_gba"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="kuka_to_gba">
+<interface>
+<ic>
+<par name="kuka" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="kuka_new" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>kukaOut := kuka</l>
+<l>kukaOut[0] := kukaOut[0]/1000.0</l>
+<l>kukaOut[1] := kukaOut[1]/1000.0</l>
+<l>kukaOut[2] := kukaOut[2]/1000.0</l>
+<l>kukanew1 := [kukaOut[0],kukaOut[1],kukaOut[2],kukaOut[5],kukaOut[4],kukaOut[3],2]</l>
+<l>convert_pose_type (kukanew1, 'Rp+T', 'gba', 'point', kuka_new)</l>
+<l>return ()</l>
+</body>
+<docu id="kuka_to_gba">
+<parameters>
+<parameter id="kuka"/>
+<parameter id="kuka_new"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="c0c1p0_p1">
+<interface>
+<ic>
+<par name="c0" base_type="ctrl" dimension="0"/>
+<par name="c1" base_type="ctrl" dimension="0"/>
+<par name="p0_kuka_gba" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_kuka_gba" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>pose_invert (c0, PoseInvert_c0)</l>
+<l>pose_compose (PoseInvert_c0, p0_kuka_gba, PoseCompose)</l>
+<l>pose_compose (c1, PoseCompose, p1_kuka_gba)</l>
+<l>return ()</l>
+</body>
+<docu id="c0c1p0_p1">
+<parameters>
+<parameter id="c0"/>
+<parameter id="c1"/>
+<parameter id="p0_kuka_gba"/>
+<parameter id="p1_kuka_gba"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="UR_rotation_vector_to_eulerian">
+<interface>
+<ic>
+<par name="PoseIn" base_type="ctrl" dimension="0"/>
+<par name="OrderOfRotation" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="PoseOut" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<c>* *******************************************************************************************************************************************</c>
+<c>* 程序名称：通过用户坐标系估计未示教点位姿。</c>
+<c>* 程序说明：1.PoseIn输入RPY格式位姿。</c>
+<c>*          2.PoseOut输入用户坐标系下扫描标准点位姿。</c>
+<c>* 其他说明：旋转单位：弧度。旋转顺序：abg</c>
+<c>* 程序作者：&lt;杨光：研发部&gt;</c>
+<c>* 版本号：&lt;1.1&gt;</c>
+<c>* 修改日期：2020-08-250</c>
+<c>* *******************************************************************************************************************************************</c>
+<c></c>
+<l>RotVecX := PoseIn[3]</l>
+<l>RotVecY := PoseIn[4]</l>
+<l>RotVecZ := PoseIn[5]</l>
+<c></c>
+<l>Quaternion[0] := cos(sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)/2.0)</l>
+<l>Quaternion[1] := sin(sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)/2.0) * RotVecX /sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)</l>
+<l>Quaternion[2] := sin(sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)/2.0) * RotVecY /sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)</l>
+<l>Quaternion[3] := sin(sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)/2.0) * RotVecZ /sqrt(RotVecX*RotVecX + RotVecY*RotVecY + RotVecZ*RotVecZ)</l>
+<c></c>
+<l>quat_to_pose (Quaternion, Pose)</l>
+<c></c>
+<l>convert_pose_type (Pose, 'Rp+T', OrderOfRotation, 'point', PoseConvert)</l>
+<c></c>
+<l>Rx := rad(PoseConvert[3])</l>
+<l>Ry := rad(PoseConvert[4])</l>
+<l>Rz := rad(PoseConvert[5])</l>
+<c></c>
+<l>PoseOut[0] := PoseIn[0]</l>
+<l>PoseOut[1] := PoseIn[1]</l>
+<l>PoseOut[2] := PoseIn[2]</l>
+<c></c>
+<l>PoseOut[3] := Rx</l>
+<l>PoseOut[4] := Ry</l>
+<l>PoseOut[5] := Rz</l>
+<c></c>
+<l>return ()</l>
+</body>
+<docu id="UR_rotation_vector_to_eulerian">
+<parameters>
+<parameter id="OrderOfRotation"/>
+<parameter id="PoseIn"/>
+<parameter id="PoseOut"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="ur_to_gba">
+<interface>
+<ic>
+<par name="p0_ur" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p0_ur_gba" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>UR_rotation_vector_to_eulerian (p0_ur, 'abg', DateP0InUR)</l>
+<c></c>
+<l>PoseP0InUR[0] := DateP0InUR[0]</l>
+<l>PoseP0InUR[1] := DateP0InUR[1]</l>
+<l>PoseP0InUR[2] := DateP0InUR[2]</l>
+<l>PoseP0InUR[3] := deg(DateP0InUR[3])</l>
+<l>PoseP0InUR[4] := deg(DateP0InUR[4])</l>
+<l>PoseP0InUR[5] := deg(DateP0InUR[5])</l>
+<l>PoseP0InUR[6] := 2</l>
+<c></c>
+<l>convert_pose_type (PoseP0InUR, 'Rp+T', 'gba', 'point', p0_ur_gba)</l>
+<l>return ()</l>
+</body>
+<docu id="ur_to_gba">
+<parameters>
+<parameter id="p0_ur"/>
+<parameter id="p0_ur_gba"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="UR_eulerian_to_rotation_vector">
+<interface>
+<ic>
+<par name="PoseIn" base_type="ctrl" dimension="0"/>
+<par name="OrderOfRotation" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="PoseOut" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<c>* *******************************************************************************************************************************************</c>
+<c>* 程序名称：位姿格式转换。</c>
+<c>* 程序说明：1.PoseIn输入位姿（欧拉角）。</c>
+<c>*          2.PoseOut输出位姿（旋转矢量）。</c>
+<c>* 其他说明：旋转单位：弧度。</c>
+<c>* 程序作者：&lt;杨光：研发部&gt;</c>
+<c>* 版本号：&lt;1.2&gt;</c>
+<c>* 修改日期：2020-08-21</c>
+<c>* *******************************************************************************************************************************************</c>
+<c></c>
+<l>Rx := PoseIn[3]</l>
+<l>Ry := PoseIn[4]</l>
+<l>Rz := PoseIn[5]</l>
+<c></c>
+<l>create_pose (0, 0, 0, deg(Rx), deg(Ry), deg(Rz), 'Rp+T', OrderOfRotation, 'point', Pose)</l>
+<c></c>
+<l>pose_to_quat (Pose, Quaternion)</l>
+<c></c>
+<l>RotVecX := sqrt((2*acos(Quaternion[0])*2*acos(Quaternion[0])) / (Quaternion[1]*Quaternion[1]+Quaternion[2]*Quaternion[2]+Quaternion[3]*Quaternion[3]))*Quaternion[1]</l>
+<l>RotVecY := sqrt((2*acos(Quaternion[0])*2*acos(Quaternion[0])) / (Quaternion[1]*Quaternion[1]+Quaternion[2]*Quaternion[2]+Quaternion[3]*Quaternion[3]))*Quaternion[2]</l>
+<l>RotVecZ := sqrt((2*acos(Quaternion[0])*2*acos(Quaternion[0])) / (Quaternion[1]*Quaternion[1]+Quaternion[2]*Quaternion[2]+Quaternion[3]*Quaternion[3]))*Quaternion[3]</l>
+<c></c>
+<l>PoseOut[0] := PoseIn[0]</l>
+<l>PoseOut[1] := PoseIn[1]</l>
+<l>PoseOut[2] := PoseIn[2]</l>
+<l>PoseOut[3] := RotVecX</l>
+<l>PoseOut[4] := RotVecY</l>
+<l>PoseOut[5] := RotVecZ</l>
+<c></c>
+<l>return ()</l>
+</body>
+<docu id="UR_eulerian_to_rotation_vector">
+<abstract lang="zh_CN">说明：欧拉角位姿转换成旋转矢量位姿。
+单位：弧度。</abstract>
+<library lang="zh_CN">唐山百川集团——&lt;杨光：研发部&gt;</library>
+<short lang="zh_CN">位姿格式转换。</short>
+<parameters>
+<parameter id="OrderOfRotation">
+<description lang="zh_CN">旋转方式。</description>
+<value_list>
+<item>'abg'</item>
+<item>'gba'</item>
+</value_list>
+</parameter>
+<parameter id="PoseIn">
+<description lang="zh_CN">输入位姿（欧拉角）。
+格式：[X,Y,Z,Rx,Ry,Rz]</description>
+</parameter>
+<parameter id="PoseOut">
+<description lang="zh_CN">输出位姿（旋转矢量）。
+格式：[X,Y,Z,RVx,RVy,RVz]</description>
+</parameter>
+</parameters>
+</docu>
+</procedure>
+<procedure name="gba_to_ur">
+<interface>
+<ic>
+<par name="p1_ur_gba" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_ur" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<c></c>
+<l>convert_pose_type (p1_ur_gba, 'Rp+T', 'abg', 'point', PoseCompose3)</l>
+<c></c>
+<l>RPYPoseP1InUR := []</l>
+<l>RPYPoseP1InUR[0] := PoseCompose3[0]</l>
+<l>RPYPoseP1InUR[1] := PoseCompose3[1]</l>
+<l>RPYPoseP1InUR[2] := PoseCompose3[2]</l>
+<c></c>
+<l>if (abs(PoseCompose3[3]&gt;180))</l>
+<l>    RPYPoseP1InUR[3] := - ( PoseCompose3[3] / abs(PoseCompose3[3])) * abs(abs(PoseCompose3[3])-360)</l>
+<l>else</l>
+<l>    RPYPoseP1InUR[3] := PoseCompose3[3]</l>
+<l>endif</l>
+<c></c>
+<l>if (abs(PoseCompose3[4]&gt;180))</l>
+<l>    RPYPoseP1InUR[4] := - ( PoseCompose3[4] / abs(PoseCompose3[4])) * abs(abs(PoseCompose3[4])-360)</l>
+<l>else</l>
+<l>    RPYPoseP1InUR[4] := PoseCompose3[4]</l>
+<l>endif</l>
+<c></c>
+<l>if (abs(PoseCompose3[5]&gt;180))</l>
+<l>    RPYPoseP1InUR[5] := - ( PoseCompose3[5] / abs(PoseCompose3[5])) * abs(abs(PoseCompose3[5])-360)</l>
+<l>else</l>
+<l>    RPYPoseP1InUR[5] := PoseCompose3[5]</l>
+<l>endif</l>
+<c></c>
+<l>RPYPoseP1InUR[3] := rad(RPYPoseP1InUR[3])</l>
+<l>RPYPoseP1InUR[4] := rad(RPYPoseP1InUR[4])</l>
+<l>RPYPoseP1InUR[5] := rad(RPYPoseP1InUR[5])</l>
+<c></c>
+<l>UR_eulerian_to_rotation_vector (RPYPoseP1InUR, 'abg', p1_ur)</l>
+<l>return ()</l>
+</body>
+<docu id="gba_to_ur">
+<parameters>
+<parameter id="p1_ur"/>
+<parameter id="p1_ur_gba"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="c0c1p0_p1_ur">
+<interface>
+<ic>
+<par name="p0_ur" base_type="ctrl" dimension="0"/>
+<par name="c0" base_type="ctrl" dimension="0"/>
+<par name="c1" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_ur" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>ur_to_gba (p0_ur, p0_ur_gba)</l>
+<c>*正向引导</c>
+<l>c0c1p0_p1 (c0, c1, p0_ur_gba, p1_ur_gba)</l>
+<l>gba_to_ur (p1_ur_gba, p1_ur)</l>
+<c></c>
+<l>return ()</l>
+</body>
+<docu id="c0c1p0_p1_ur">
+<parameters>
+<parameter id="c0"/>
+<parameter id="c1"/>
+<parameter id="p0_ur"/>
+<parameter id="p1_ur"/>
+</parameters>
+</docu>
+</procedure>
+</hdevelop>

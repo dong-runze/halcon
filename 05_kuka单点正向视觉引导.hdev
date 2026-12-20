@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hdevelop file_version="1.2" halcon_version="21.11.0.0">
+<procedure name="main">
+<interface/>
+<body>
+<c>*程序名称：视觉引导机械手运动（手随眼动）</c>
+<c>*时间：20220405</c>
+<c>*程序描述：绑定c0和p0，通过c1计算新的p1</c>
+<c></c>
+<c>*输入参数：</c>
+<c>*1）视觉的c0点和c1点（通过匹配定位获得）</c>
+<c>*2）机械手示教位置：p0</c>
+<c>*输出参数：</c>
+<c>*1）机械手运行位置：p1</c>
+<c></c>
+<c>*适应场景：拿转子、冲击锤锤转子、拿螺栓、拧螺栓</c>
+<c></c>
+<c>*库卡和ur转换到gba格式</c>
+<l>c0:=[1.50182, 1.4958, 0.471938, 0, 358.971, 353.87, 0]</l>
+<l>c1:=[1.4846, 1.61958, 0.472672, 0, 358.891, 355.276, 0]</l>
+<l>p0_kuka:=[1090.425293,1505.101929,545.201355,-90.910866,6.822338,-89.119125]</l>
+<l>c0c1p0_p1_kuka (p0_kuka, c0, c1, p1_kuka)</l>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+<c></c>
+</body>
+<docu id="main">
+<parameters/>
+</docu>
+</procedure>
+<procedure name="kuka_to_gba">
+<interface>
+<ic>
+<par name="kuka" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="kuka_new" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>kukaOut := kuka</l>
+<l>kukaOut[0] := kukaOut[0]/1000.0</l>
+<l>kukaOut[1] := kukaOut[1]/1000.0</l>
+<l>kukaOut[2] := kukaOut[2]/1000.0</l>
+<l>kukanew1 := [kukaOut[0],kukaOut[1],kukaOut[2],kukaOut[5],kukaOut[4],kukaOut[3],2]</l>
+<l>convert_pose_type (kukanew1, 'Rp+T', 'gba', 'point', kuka_new)</l>
+<l>return ()</l>
+</body>
+<docu id="kuka_to_gba">
+<parameters>
+<parameter id="kuka"/>
+<parameter id="kuka_new"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="gba_to_kuka">
+<interface>
+<ic>
+<par name="p1_kuka_gba" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_kuka" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>convert_pose_type (p1_kuka_gba, 'Rp+T', 'abg', 'point', p1_kuka_abg)</l>
+<c></c>
+<l>p1_kuka:= []</l>
+<l>p1_kuka[0] := p1_kuka_abg[0] * 1000</l>
+<l>p1_kuka[1] := p1_kuka_abg[1] * 1000</l>
+<l>p1_kuka[2] := p1_kuka_abg[2] * 1000</l>
+<c></c>
+<l>if (abs(p1_kuka_abg[5]&gt;180))</l>
+<l>    p1_kuka[3] := - ( p1_kuka_abg[5] / abs(p1_kuka_abg[5])) * abs(abs(p1_kuka_abg[5])-360)</l>
+<l>else</l>
+<l>    p1_kuka[3] := p1_kuka_abg[5]</l>
+<l>endif</l>
+<c></c>
+<l>if (abs(p1_kuka_abg[4]&gt;180))</l>
+<l>    p1_kuka[4] := - ( p1_kuka_abg[4] / abs(p1_kuka_abg[4])) * abs(abs(p1_kuka_abg[4])-360)</l>
+<l>else</l>
+<l>    p1_kuka[4] := p1_kuka_abg[4]</l>
+<l>endif</l>
+<c></c>
+<l>if (abs(p1_kuka_abg[3]&gt;180))</l>
+<l>    p1_kuka[5] := - ( p1_kuka_abg[3] / abs(p1_kuka_abg[3])) * abs(abs(p1_kuka_abg[3])-360)</l>
+<l>else</l>
+<l>    p1_kuka[5] := p1_kuka_abg[3]</l>
+<l>endif</l>
+<l>return ()</l>
+</body>
+<docu id="gba_to_kuka">
+<parameters>
+<parameter id="p1_kuka"/>
+<parameter id="p1_kuka_gba"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="c0c1p0_p1">
+<interface>
+<ic>
+<par name="c0" base_type="ctrl" dimension="0"/>
+<par name="c1" base_type="ctrl" dimension="0"/>
+<par name="p0_kuka_gba" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_kuka_gba" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>pose_invert (c0, PoseInvert_c0)</l>
+<l>pose_compose (PoseInvert_c0, p0_kuka_gba, PoseCompose)</l>
+<l>pose_compose (c1, PoseCompose, p1_kuka_gba)</l>
+<l>return ()</l>
+</body>
+<docu id="c0c1p0_p1">
+<parameters>
+<parameter id="c0"/>
+<parameter id="c1"/>
+<parameter id="p0_kuka_gba"/>
+<parameter id="p1_kuka_gba"/>
+</parameters>
+</docu>
+</procedure>
+<procedure name="c0c1p0_p1_kuka">
+<interface>
+<ic>
+<par name="p0_kuka" base_type="ctrl" dimension="0"/>
+<par name="c0" base_type="ctrl" dimension="0"/>
+<par name="c1" base_type="ctrl" dimension="0"/>
+</ic>
+<oc>
+<par name="p1_kuka" base_type="ctrl" dimension="0"/>
+</oc>
+</interface>
+<body>
+<l>kuka_to_gba (p0_kuka, p0_kuka_gba)</l>
+<c>*正向引导</c>
+<l>c0c1p0_p1 (c0, c1, p0_kuka_gba, p1_kuka_gba)</l>
+<l>gba_to_kuka (p1_kuka_gba, p1_kuka)</l>
+<l>return ()</l>
+</body>
+<docu id="c0c1p0_p1_kuka">
+<parameters>
+<parameter id="c0"/>
+<parameter id="c1"/>
+<parameter id="p0_kuka"/>
+<parameter id="p1_kuka"/>
+</parameters>
+</docu>
+</procedure>
+</hdevelop>
